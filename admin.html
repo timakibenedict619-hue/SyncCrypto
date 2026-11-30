@@ -303,6 +303,16 @@
 
     <a
       href="#"
+      data-section="accounts"
+      class="sidebar-link flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-slate-400 transition hover:bg-white/5 hover:text-white"
+    >
+      <i class="fa-solid fa-user-check w-5"></i>
+      Accounts
+    </a>
+
+
+    <a
+      href="#"
       data-section="users"
       class="sidebar-link flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-slate-400 transition hover:bg-white/5 hover:text-white"
     >
@@ -852,6 +862,27 @@
     
 
 
+
+      <!-- ============================
+           ACCOUNT APPROVALS
+      ============================ -->
+      <section id="accountsSection" class="glass rounded-3xl p-5 sm:p-6">
+        <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-white">Account approvals</h2>
+            <p class="mt-1 text-sm text-slate-400">
+              Review new accounts. Approve to let the customer sign in, or decline.
+            </p>
+          </div>
+          <button id="refreshAccountsBtn" type="button" class="btn btn-primary">
+            Refresh
+          </button>
+        </div>
+
+        <div id="accountsList" class="space-y-3">
+          <p class="text-sm text-slate-500">Open this section to load accounts.</p>
+        </div>
+      </section>
     </main>
 
   </section>
@@ -1204,7 +1235,9 @@ function displaySelectedUser(userData) {
   if (approvalStatus) {
     approvalStatus.textContent = isApproved
       ? "Approved (active)"
-      : "Pending approval (not active)";
+      : userData.status === "declined"
+        ? "Declined (not active)"
+        : "Pending approval (not active)";
     approvalStatus.className = isApproved
       ? "mt-1 font-semibold text-emerald-300"
       : "mt-1 font-semibold text-yellow-300";
@@ -1225,6 +1258,96 @@ function displaySelectedUser(userData) {
 // LOAD USER BY DOCUMENT ID
 // ============================================================
 
+// ============================================================
+// ACCOUNT APPROVALS
+// ============================================================
+
+async function loadAccountApprovals() {
+  const list = $("accountsList");
+  if (!list) return;
+
+  list.innerHTML = `<p class="text-sm text-slate-500">Loading accounts...</p>`;
+
+  try {
+    const snap = await getDocs(collection(db, "users"));
+
+    const waiting = snap.docs
+      .map((item) => ({ id: item.id, ...item.data() }))
+      .filter((user) => user.approved !== true)
+      .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+
+    if (waiting.length === 0) {
+      list.innerHTML = `<p class="text-sm text-slate-500">No accounts are waiting for approval.</p>`;
+      return;
+    }
+
+    list.innerHTML = waiting
+      .map((user) => {
+        const declined = user.status === "declined";
+
+        const badge = declined
+          ? `<span class="rounded-full bg-red-500/15 px-3 py-1 text-xs font-semibold text-red-300">Declined</span>`
+          : `<span class="rounded-full bg-yellow-400/15 px-3 py-1 text-xs font-semibold text-yellow-300">Pending</span>`;
+
+        const declineButton = declined
+          ? ""
+          : `<button type="button" data-account-action="decline" data-uid="${escapeHTML(user.id)}" class="rounded-xl border border-red-400/40 px-4 py-2 text-sm font-semibold text-red-300">Decline</button>`;
+
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-black/15 p-4">
+            <div class="min-w-0">
+              <p class="truncate font-semibold text-white">${escapeHTML(user.name || user.fullName || "Unnamed user")}</p>
+              <p class="truncate text-sm text-slate-400">${escapeHTML(user.email || "No email")}</p>
+              <p class="mt-1 text-xs text-slate-500">${escapeHTML(user.country || "—")} · Registered ${formatDate(user.createdAt)}</p>
+            </div>
+            <div class="flex items-center gap-3">
+              ${badge}
+              <button type="button" data-account-action="approve" data-uid="${escapeHTML(user.id)}" class="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-black">Approve</button>
+              ${declineButton}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  } catch (error) {
+    console.error("Accounts load error:", error);
+    list.innerHTML = `<p class="text-sm text-red-300">Could not load accounts.</p>`;
+  }
+}
+
+async function setAccountDecision(userId, approve) {
+  const changes = approve
+    ? { approved: true, status: "active", approvedAt: serverTimestamp() }
+    : { approved: false, status: "declined", declinedAt: serverTimestamp() };
+
+  await updateDoc(doc(db, "users", userId), changes);
+
+  showToast(
+    approve ? "Account approved." : "Account declined.",
+    approve ? "success" : "info"
+  );
+
+  await loadAccountApprovals();
+}
+
+$("refreshAccountsBtn")?.addEventListener("click", loadAccountApprovals);
+
+$("accountsList")?.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-account-action]");
+  if (!button) return;
+
+  const approve = button.dataset.accountAction === "approve";
+  button.disabled = true;
+
+  try {
+    await setAccountDecision(button.dataset.uid, approve);
+  } catch (error) {
+    console.error("Account decision error:", error);
+    showToast("Could not update the account.", "error");
+    button.disabled = false;
+  }
+});
+
 // Approves the selected account, so the customer can sign in.
 async function approveSelectedUser() {
   if (!selectedUserId) return;
@@ -1240,6 +1363,7 @@ async function approveSelectedUser() {
 
     await updateDoc(doc(db, "users", selectedUserId), {
       approved: true,
+      status: "active",
       approvedAt: serverTimestamp()
     });
 
@@ -2220,6 +2344,10 @@ function initNavigation() {
       if (name === "overview") {
         showView("overview");
         window.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (name === "accounts") {
+        showView("accounts");
+        loadAccountApprovals();
+        $("accountsSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
       } else if (name in jumpTo) {
         showView(name);
         const target = mainSections[jumpTo[name]];
