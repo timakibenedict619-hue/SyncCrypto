@@ -136,6 +136,9 @@ color: var(--primary);
     </div><!-- Login Card -->
 <div class="glass rounded-2xl p-6 sm:p-8 shadow-2xl">
 
+  <!-- Account notice: shown on the page, not as a browser pop-up -->
+  <div id="accountNotice" role="alert" class="hidden mb-5 rounded-xl border border-yellow-400/30 bg-yellow-400/10 px-4 py-3 text-sm leading-relaxed text-yellow-100"></div>
+
   <form id="loginForm" novalidate>
     <!-- Email Field -->
     <div class="mb-5">
@@ -284,6 +287,18 @@ const signInBtn = document.getElementById("signInBtn");
 const btnText = document.getElementById("btnText");
 const btnSpinner = document.getElementById("btnSpinner");
 
+const accountNotice = document.getElementById("accountNotice");
+
+function showAccountNotice(message){
+accountNotice.textContent = message;
+accountNotice.classList.remove("hidden");
+}
+
+function hideAccountNotice(){
+accountNotice.textContent = "";
+accountNotice.classList.add("hidden");
+}
+
 const forgotPasswordBtn =
 document.getElementById("forgotPasswordBtn");
 
@@ -319,6 +334,8 @@ loginForm.addEventListener("submit",async(e)=>{
 
 e.preventDefault();
 
+hideAccountNotice();
+
 const userEmail = email.value.trim();
 const userPassword = password.value.trim();
 
@@ -351,7 +368,7 @@ if(!userSnap.exists() || userSnap.data().approved !== true){
 
 await signOut(auth);
 
-alert("Account not active. Your account is waiting for admin approval.");
+showAccountNotice("Your account is not active yet. It is waiting for admin approval. You will be able to sign in once it has been approved.");
 
 return;
 
