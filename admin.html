@@ -1294,7 +1294,7 @@ async function loadAccountApprovals() {
           : `<button type="button" data-account-action="decline" data-uid="${escapeHTML(user.id)}" class="rounded-xl border border-red-400/40 px-4 py-2 text-sm font-semibold text-red-300">Decline</button>`;
 
         return `
-          <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-black/15 p-4">
+          <div data-account-row class="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-black/15 p-4">
             <div class="min-w-0">
               <p class="truncate font-semibold text-white">${escapeHTML(user.name || user.fullName || "Unnamed user")}</p>
               <p class="truncate text-sm text-slate-400">${escapeHTML(user.email || "No email")}</p>
@@ -1327,24 +1327,41 @@ async function setAccountDecision(userId, approve) {
     approve ? "success" : "info"
   );
 
-  await loadAccountApprovals();
 }
 
 $("refreshAccountsBtn")?.addEventListener("click", loadAccountApprovals);
 
 $("accountsList")?.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-account-action]");
-  if (!button) return;
+  if (!button || button.disabled) return;
 
   const approve = button.dataset.accountAction === "approve";
-  button.disabled = true;
+  const row = button.closest("[data-account-row]");
+  const rowButtons = row ? Array.from(row.querySelectorAll("[data-account-action]")) : [button];
+
+  // Lock the row and show progress straight away, so one tap is enough.
+  rowButtons.forEach((item) => {
+    item.disabled = true;
+  });
+  setButtonLoading(button, true, approve ? "Approving..." : "Declining...");
 
   try {
     await setAccountDecision(button.dataset.uid, approve);
+
+    if (row) row.remove();
+
+    const list = $("accountsList");
+    if (list && list.children.length === 0) {
+      list.innerHTML = `<p class="text-sm text-slate-500">No accounts are waiting for approval.</p>`;
+    }
   } catch (error) {
     console.error("Account decision error:", error);
-    showToast("Could not update the account.", "error");
-    button.disabled = false;
+    showToast("Could not update the account. Please try again.", "error");
+
+    rowButtons.forEach((item) => {
+      item.disabled = false;
+    });
+    setButtonLoading(button, false);
   }
 });
 
