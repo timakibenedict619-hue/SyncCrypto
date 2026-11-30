@@ -249,8 +249,15 @@ color: var(--primary);
 import {
     getAuth,
     signInWithEmailAndPassword,
-    sendPasswordResetEmail
+    sendPasswordResetEmail,
+    signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+import {
+    getFirestore,
+    doc,
+    getDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Firebase Config
 const firebaseConfig = {
@@ -266,6 +273,7 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+const db = getFirestore(app);
 
 // Elements
 const loginForm = document.getElementById("loginForm");
@@ -334,12 +342,16 @@ userEmail,
 userPassword
 );
 
-// Check email verified
-if(!userCredential.user.emailVerified){
-
-alert(
-"Please verify your email before signing in."
+// Only an account the admin has approved can sign in.
+const userSnap = await getDoc(
+doc(db, "users", userCredential.user.uid)
 );
+
+if(!userSnap.exists() || userSnap.data().approved !== true){
+
+await signOut(auth);
+
+alert("Account not active. Your account is waiting for admin approval.");
 
 return;
 

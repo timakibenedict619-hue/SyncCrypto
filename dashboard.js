@@ -1089,6 +1089,15 @@ onAuthStateChanged(
     }
 
 
+    // Only an approved account can use the dashboard.
+    const approvalSnap = await getDoc(doc(db, "users", user.uid));
+
+    if (!approvalSnap.exists() || approvalSnap.data().approved !== true) {
+      await signOut(auth);
+      window.location.href = "login.html";
+      return;
+    }
+
     await startDashboard(user);
 
   }

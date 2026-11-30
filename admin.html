@@ -512,6 +512,21 @@
         </div>
 
 
+        <!-- Account approval -->
+        <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-black/15 p-4">
+          <div>
+            <p class="text-xs text-slate-500">Account status</p>
+            <p id="approvalStatus" class="mt-1 font-semibold text-white">—</p>
+          </div>
+          <button
+            id="approveUserBtn"
+            type="button"
+            class="hidden rounded-xl bg-emerald-500 px-4 py-2 font-semibold text-black"
+          >
+            Approve account
+          </button>
+        </div>
+
         <!-- User Details -->
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
@@ -875,7 +890,8 @@ import {
   getDocs,
   getDoc,
   runTransaction,
-  serverTimestamp
+  serverTimestamp,
+  updateDoc
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 
@@ -1180,6 +1196,25 @@ function displaySelectedUser(userData) {
     fundForm.dataset.userId = selectedUserId;
   }
 
+  // Account approval: only an approved account can sign in.
+  const approvalStatus = $("approvalStatus");
+  const approveUserBtn = $("approveUserBtn");
+  const isApproved = userData.approved === true;
+
+  if (approvalStatus) {
+    approvalStatus.textContent = isApproved
+      ? "Approved (active)"
+      : "Pending approval (not active)";
+    approvalStatus.className = isApproved
+      ? "mt-1 font-semibold text-emerald-300"
+      : "mt-1 font-semibold text-yellow-300";
+  }
+
+  if (approveUserBtn) {
+    approveUserBtn.classList.toggle("hidden", isApproved);
+    approveUserBtn.onclick = approveSelectedUser;
+  }
+
   if (userCard) {
     userCard.classList.remove("hidden-section");
   }
@@ -1189,6 +1224,34 @@ function displaySelectedUser(userData) {
 // ============================================================
 // LOAD USER BY DOCUMENT ID
 // ============================================================
+
+// Approves the selected account, so the customer can sign in.
+async function approveSelectedUser() {
+  if (!selectedUserId) return;
+
+  const approveBtn = $("approveUserBtn");
+
+  if (!window.confirm("Approve this account? The customer will then be able to sign in.")) {
+    return;
+  }
+
+  try {
+    setButtonLoading(approveBtn, true, "Approving...");
+
+    await updateDoc(doc(db, "users", selectedUserId), {
+      approved: true,
+      approvedAt: serverTimestamp()
+    });
+
+    showToast("Account approved.", "success");
+    await loadSelectedUser(selectedUserId);
+  } catch (error) {
+    console.error("Approval error:", error);
+    showToast("Could not approve the account.", "error");
+  } finally {
+    setButtonLoading(approveBtn, false);
+  }
+}
 
 async function loadSelectedUser(userId) {
   if (!userId) {

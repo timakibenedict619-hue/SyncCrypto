@@ -528,9 +528,9 @@
         </p>
 
         <p class="text-sm text-[var(--text-secondary)] mb-6">
-            A verification link has been sent to
-            <span id="successEmail" class="text-[#FFD700] font-semibold break-all"></span>.
-            Please check your inbox.
+            Your account has been created and is waiting for admin approval.
+            You can sign in once it is approved:
+            <span id="successEmail" class="text-[#FFD700] font-semibold break-all"></span>
         </p>
 
         <p class="text-sm text-[var(--text-secondary)] mb-4">
@@ -550,7 +550,6 @@
     import {
         getAuth,
         createUserWithEmailAndPassword,
-        sendEmailVerification,
         signOut
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
@@ -1125,12 +1124,11 @@
                     phone: phone,
                     country: selectedCountry,
                     balance: 0,
+                    approved: false,
+                    status: "pending",
                     createdAt: serverTimestamp()
                 }
             );
-
-            // Send the email verification link.
-            await sendEmailVerification(user);
 
             // Display success modal.
             successEmail.textContent = emailValue;
